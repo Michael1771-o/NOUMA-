@@ -1,0 +1,85 @@
+{
+  "project_name": "AgendaPro",
+  "theme": "Light",
+  "archetype": "1 (Organic & Earthy)",
+  "vibe": "Warm, professional, grounded, and welcoming. Avoids clinical coldness or fintech-bro vibes.",
+  "colors": {
+    "background_base": "#FDFCF8",
+    "surface": "#FFFFFF",
+    "surface_secondary": "#F5F3EC",
+    "primary_text": "#1C1917",
+    "secondary_text": "#57534E",
+    "brand_accent": "#C96D52",
+    "brand_accent_hover": "#B35A41",
+    "border_subtle": "#E8E4DB",
+    "border_focus": "#C96D52",
+    "status": {
+      "success": "#4D7C5D",
+      "warning": "#D99A43",
+      "danger": "#C84B31",
+      "info": "#4A6E82"
+    }
+  },
+  "typography": {
+    "heading_font": "'Cabinet Grotesk', sans-serif",
+    "body_font": "'Manrope', sans-serif",
+    "rules": {
+      "h1": "text-4xl sm:text-5xl tracking-tight text-[#1C1917] font-medium",
+      "h2": "text-2xl sm:text-3xl tracking-tight text-[#1C1917] font-medium",
+      "h3": "text-xl sm:text-2xl tracking-tight text-[#1C1917] font-medium",
+      "h4": "text-lg sm:text-xl tracking-tight text-[#1C1917] font-medium",
+      "body": "text-base text-[#57534E] leading-relaxed",
+      "small_labels": "text-xs font-semibold uppercase tracking-[0.2em] text-[#78716C]",
+      "links": "text-[#C96D52] hover:text-[#B35A41] transition-colors"
+    }
+  },
+  "layout_and_spacing": {
+    "philosophy": "Generous Spacing with Control Room Grid for dashboards.",
+    "container_padding": "p-6 md:p-8 lg:p-12",
+    "grid_dashboard": "grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-6",
+    "border_radius": "rounded-lg",
+    "shadows": {
+      "default": "shadow-none",
+      "hover": "shadow-md transition-shadow duration-200",
+      "dropdown": "shadow-[0_8px_30px_rgb(0,0,0,0.08)]"
+    }
+  },
+  "components": {
+    "cards": "bg-[#FFFFFF] border border-[#E8E4DB] rounded-lg p-6",
+    "buttons": {
+      "primary": "bg-[#C96D52] text-white hover:bg-[#B35A41] px-6 py-2.5 rounded-md font-medium transition-colors",
+      "secondary": "bg-[#FFFFFF] text-[#1C1917] border border-[#E8E4DB] hover:bg-[#F5F3EC] px-6 py-2.5 rounded-md font-medium transition-colors"
+    },
+    "inputs": "bg-[#FFFFFF] border border-[#E8E4DB] rounded-md px-4 py-2.5 text-[#1C1917] focus:ring-2 focus:ring-[#C96D52]/20 focus:border-[#C96D52] outline-none w-full transition-all",
+    "tables": "w-full text-left border-collapse",
+    "table_headers": "border-b border-[#E8E4DB] text-xs font-semibold uppercase tracking-wider text-[#78716C] py-3 px-4",
+    "table_cells": "border-b border-[#E8E4DB]/50 text-sm text-[#1C1917] py-4 px-4"
+  },
+  "motion": {
+    "hover": "transition-all duration-200 ease-in-out",
+    "entrance": "animate-in fade-in slide-in-from-bottom-4 duration-500"
+  },
+  "icons": {
+    "library": "lucide-react",
+    "style": "stroke-[1.5px] text-[#57534E]"
+  },
+  "media": {
+    "login_hero": "https://images.unsplash.com/photo-1759134198561-e2041049419c?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA2ODl8MHwxfHNlYXJjaHwxfHxtb2Rlcm4lMjBiYXJiZXJzaG9wJTIwaW50ZXJpb3J8ZW58MHx8fHwxNzgwODcwMDc4fDA&ixlib=rb-4.1.0&q=85",
+    "dashboard_empty_state": "https://images.pexels.com/photos/7195805/pexels-photo-7195805.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940"
+  },
+  "testing": {
+    "data_testid_requirement": "All interactive elements must include a data-testid attribute."
+  },
+  "instructions_to_main_agent": [
+    "Install Google Fonts 'Cabinet Grotesk' and 'Manrope'.",
+    "Use lucide-react for all icons.",
+    "Follow the 'Organic & Earthy' color palette for all UI elements. Avoid harsh primary blue or standard generic green.",
+    "Implement the Dashboard using a dense but well-padded grid layout (Control Room style).",
+    "Do not use generic Inter font for headings. Enforce Cabinet Grotesk.",
+    "Apply 'data-testid' to all buttons, links, inputs, and major sections.",
+    "Ensure hover states on all interactive elements. Specifically modify text colors or backgrounds to meet contrast requirements.",
+    "Use the provided image URLs for the login screen background and empty states.",
+    "For Shadcn components, override the default ring colors to match the brand_accent (#C96D52).",
+    "Create a clean navigation sidebar or topbar that stays fixed while the content scrolls."
+  ]
+}
