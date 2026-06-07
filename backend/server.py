@@ -424,6 +424,15 @@ async def list_appointments(
 
 @api.post("/appointments")
 async def create_appointment(payload: AppointmentIn, user=Depends(get_current_user)):
+    # conflict check
+    conflict = await db.appointments.find_one({
+        "user_id": user["id"],
+        "status": {"$ne": "cancelado"},
+        "start_time": {"$lt": payload.end_time},
+        "end_time": {"$gt": payload.start_time},
+    })
+    if conflict:
+        raise HTTPException(status_code=409, detail="Horário em conflito com outro agendamento")
     doc = payload.model_dump()
     doc["user_id"] = user["id"]
     doc["created_at"] = iso(now_utc())
@@ -779,6 +788,35 @@ async def startup():
     await db.appointments.create_index([("user_id", 1), ("start_time", 1)])
     await db.business_profiles.create_index("slug", unique=True, sparse=True)
     await db.business_profiles.create_index("user_id", unique=True)
+
+    # seed admin if not present
+    admin_email = os.environ.get("ADMIN_EMAIL")
+    admin_pwd = os.environ.get("ADMIN_PASSWORD")
+    if admin_email and admin_pwd:
+        existing = await db.users.find_one({"email": admin_email.lower()})
+        if not existing:
+            doc = {
+                "name": "Admin",
+                "email": admin_email.lower(),
+                "phone": "",
+                "password_hash": hash_password(admin_pwd),
+                "plan": "premium",
+                "created_at": iso(now_utc()),
+            }
+            res = await db.users.insert_one(doc)
+            uid = str(res.inserted_id)
+            base_slug = await _ensure_unique_slug(slugify("Admin"), uid)
+            await db.business_profiles.insert_one({
+                "user_id": uid,
+                "business_name": "AgendaPro Admin",
+                "address": "",
+                "phone": "",
+                "logo_url": "",
+                "opening_hours": "",
+                "slug": base_slug,
+                "welcome_message": "",
+            })
+            logger.info(f"Admin seed criado: {admin_email}")
     logger.info("AgendaPro API started")
 
 
