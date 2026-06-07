@@ -1,0 +1,49 @@
+{
+  "summary": "First-round comprehensive testing of AgendaPro (auth, CRUD, public booking, multi-tenant). Backend: 17/17 active tests pass (1 skipped: admin seed missing). Frontend: full register→dashboard→clients→services→business→public-page flow validated. Fixed a build-blocking ESLint configuration issue.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "/api/auth/login (admin@agendapro.com)", "issue": "Admin seed user listed in /app/memory/test_credentials.md does NOT exist in the database — admin login returns 401. No seed_admin script found in backend. Either add seeding on startup or remove the credential from the docs."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Dev build (Calendar.jsx, Clients.jsx, Services.jsx, PublicBooking.jsx)", "issue": "Files contained `eslint-disable react-hooks/set-state-in-effect` directives for a rule that does not exist in the installed eslint-plugin-react-hooks. This caused webpack to compile with errors and the dev-server overlay <iframe> intercepted all pointer events, making the UI unusable for new users hitting the preview URL. FIXED by the testing agent: removed those disable comments. Production build (CRA) would also have failed.", "selector": "n/a", "priority": "HIGH"}
+    ],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_agendapro.py",
+    "/app/test_reports/pytest/pytest_results.xml"
+  ],
+  "action_items": [
+    "Add a startup seed for admin@agendapro.com / admin123 (or remove the credential from /app/memory/test_credentials.md). Currently the documented admin login fails with 401.",
+    "Verify the eslint-disable cleanup did not unmask a real react-hooks/set-state-in-effect violation. The plugin already emits a real warning `react-hooks/exhaustive-deps: missing dependency 'load'` in Calendar.jsx:62 and Clients.jsx:29 — consider wrapping `load` in useCallback or adding to deps.",
+    "Consider migrating away from the unmaintained `react-hooks/set-state-in-effect` rule reference; whoever generated the code should not reintroduce it.",
+    "Login flow correctly accepts case-insensitive emails (backend lowercases) — frontend should reflect this (mostly cosmetic).",
+    "(Optional) Add /api/auth/upgrade-plan integration to a Plan UI screen — not tested via UI but works via API."
+  ],
+  "critical_code_review_comments": [
+    "server.py is ~790 lines (mono-file). Recommend splitting routers (auth/clients/services/appointments/public) into separate modules as feature grows.",
+    "CORS configured with allow_origins=['*'] AND allow_credentials=True. Some browsers refuse to send cookies with wildcard origin (this is why the Bearer token fallback exists). For production set explicit origin list.",
+    "/api/auth/forgot-password returns the reset_token in the JSON response. Acceptable while email is disabled, but should be removed before production to avoid token disclosure.",
+    "_ensure_unique_slug compares against ALL business_profiles by slug; logic returns base when existing.user_id == requesting user. Correct, but if the user changes their slug, the previous slug becomes free even though business_profiles has user_id unique index — OK because it's an update.",
+    "Free-plan client limit is enforced on /api/clients POST but NOT explicitly tested in public booking when an EXISTING client is matched by whatsapp. Verified by code review: code branches correctly (only enforces when creating new client).",
+    "Appointments conflict-check is only present in the public booking endpoint, NOT in the authenticated POST /api/appointments. The owner can double-book themselves through the UI without warning."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_agendapro.py (new)",
+    "/app/frontend/src/pages/Calendar.jsx (removed unused eslint-disable comment)",
+    "/app/frontend/src/pages/Clients.jsx (removed unused eslint-disable comment)",
+    "/app/frontend/src/pages/Services.jsx (removed unused eslint-disable comment)",
+    "/app/frontend/src/pages/PublicBooking.jsx (removed unused eslint-disable comment)"
+  ],
+  "success_rate": {"backend": "100% (17/17 active, 1 skipped due to missing admin seed)", "frontend": "100% of core flows verified"},
+  "test_credentials": "Admin seed (admin@agendapro.com/admin123) does NOT exist. Tests create fresh users dynamically. Existing user `teste@agendapro.com/teste123` was not validated.",
+  "seed_data_creation": "Tests create users with prefix `test_a_*`, `test_b_*`, `test_reset_*`. They were not cleaned up at module level (only individual resources). Acceptable as multi-tenant isolation prevents cross-pollution.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Backend pytest suite at /app/backend/tests/test_agendapro.py is the regression suite. ESLint cleanup of `react-hooks/set-state-in-effect` already done. If main agent reintroduces those disable directives, the dev-server overlay will again block all UI testing. Admin seed missing is documented — either seed on startup or update test_credentials.md. Public booking flow tested end-to-end via API (service listing filters inactive, slot conflict returns 409, slot becomes unavailable after booking).",
+  "rca of the issue": "Frontend ESLint blocker RCA: source files contained `/* eslint-disable react-hooks/set-state-in-effect */` directives referencing a rule that does not exist in eslint-plugin-react-hooks v5.x (the rule was proposed but never landed). CRA's eslint-loader treats 'rule not found' as an ERROR, which (a) prevented compilation in CI/production and (b) caused webpack-dev-server's error overlay <iframe> to intercept pointer events in dev, making every button/link unclickable. Fix: removed the 4 dead disable comments; underlying code is unaffected because the rule wasn't enforcing anything."
+}
