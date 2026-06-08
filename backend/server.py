@@ -9,6 +9,7 @@ import logging
 import secrets
 import bcrypt
 import jwt
+import mercadopago
 from datetime import datetime, timezone, timedelta
 from typing import List, Optional, Literal
 from fastapi import FastAPI, APIRouter, HTTPException, Depends, Request, Response
@@ -1156,6 +1157,185 @@ async def public_order_status(slug: str, oid: str):
 # ===================== END LANCHONETE =====================
 
 
+# ===================== MERCADO PAGO CHECKOUT PRO =====================
+
+def get_mp_sdk():
+    token = os.environ.get("MP_ACCESS_TOKEN", "").strip()
+    if not token:
+        raise HTTPException(status_code=500, detail="MP_ACCESS_TOKEN não configurado")
+    return mercadopago.SDK(token)
+
+
+def frontend_origin() -> str:
+    return os.environ.get("FRONTEND_URL", "").rstrip("/") or "https://agenda-pro-57.preview.emergentagent.com"
+
+
+class CreatePreferenceIn(BaseModel):
+    plan: Literal["premium"] = "premium"
+
+
+@api.post("/payments/preference")
+async def create_payment_preference(payload: CreatePreferenceIn, request: Request, user=Depends(get_current_user)):
+    price = float(os.environ.get("PREMIUM_PRICE", "29.90"))
+    user_id = user["id"]
+
+    payment_doc = {
+        "user_id": user_id,
+        "plan": payload.plan,
+        "amount": price,
+        "currency": "BRL",
+        "status": "pending",
+        "created_at": iso(now_utc()),
+        "updated_at": iso(now_utc()),
+    }
+    res = await db.payments.insert_one(payment_doc)
+    payment_id = str(res.inserted_id)
+
+    base = frontend_origin()
+    notification_url = f"{base.replace('https://', 'https://').rstrip('/')}/api/payments/webhook"
+    # use backend public URL for webhook (same as REACT_APP_BACKEND_URL)
+    backend_public = base  # both frontend and backend share the same external host (preview proxy)
+    notification_url = f"{backend_public}/api/payments/webhook"
+
+    preference_data = {
+        "items": [
+            {
+                "title": "AgendaPro Premium",
+                "description": "Upgrade do plano Gratuito para Premium - acesso ilimitado",
+                "quantity": 1,
+                "currency_id": "BRL",
+                "unit_price": price,
+            }
+        ],
+        "payer": {"email": user["email"]},
+        "external_reference": payment_id,
+        "back_urls": {
+            "success": f"{base}/app/plano?payment=success&pid={payment_id}",
+            "failure": f"{base}/app/plano?payment=failure&pid={payment_id}",
+            "pending": f"{base}/app/plano?payment=pending&pid={payment_id}",
+        },
+        "auto_return": "approved",
+        "notification_url": notification_url,
+        "statement_descriptor": "AGENDAPRO",
+    }
+
+    sdk = get_mp_sdk()
+    pref_response = sdk.preference().create(preference_data)
+    pref = pref_response.get("response", {}) or {}
+
+    if not pref.get("id"):
+        logger.error(f"MP preference creation failed: {pref_response}")
+        raise HTTPException(status_code=502, detail="Falha ao criar preferência no Mercado Pago")
+
+    await db.payments.update_one(
+        {"_id": res.inserted_id},
+        {"$set": {"preference_id": pref["id"], "updated_at": iso(now_utc())}},
+    )
+
+    init_point = pref.get("sandbox_init_point") or pref.get("init_point")
+    return {
+        "payment_id": payment_id,
+        "preference_id": pref["id"],
+        "init_point": init_point,
+        "public_key": os.environ.get("MP_PUBLIC_KEY", ""),
+    }
+
+
+@api.get("/payments/{payment_id}")
+async def get_payment(payment_id: str, user=Depends(get_current_user)):
+    p = await db.payments.find_one({"_id": ObjectId(payment_id), "user_id": user["id"]})
+    if not p:
+        raise HTTPException(status_code=404, detail="Pagamento não encontrado")
+    return doc_to_dict(p)
+
+
+@api.post("/payments/webhook")
+async def mp_webhook(request: Request):
+    """Mercado Pago notifica aqui sobre eventos de pagamento."""
+    try:
+        body = await request.json()
+    except Exception:
+        body = {}
+    query = dict(request.query_params)
+    logger.info(f"[MP WEBHOOK] body={body} query={query}")
+
+    # Mercado Pago manda topic+id como query OU type+data.id no body
+    topic = body.get("type") or body.get("topic") or query.get("type") or query.get("topic")
+    resource_id = None
+    if isinstance(body.get("data"), dict):
+        resource_id = body["data"].get("id")
+    if not resource_id:
+        resource_id = query.get("id") or query.get("data.id")
+
+    if topic == "payment" and resource_id:
+        try:
+            sdk = get_mp_sdk()
+            mp_payment = sdk.payment().get(resource_id)
+            data = (mp_payment.get("response") or {})
+            status = data.get("status")
+            external_ref = data.get("external_reference")
+            if external_ref:
+                try:
+                    oid = ObjectId(external_ref)
+                except Exception:
+                    return {"ignored": True}
+                update = {
+                    "status": status,
+                    "mp_payment_id": str(data.get("id")),
+                    "mp_status_detail": data.get("status_detail"),
+                    "payer_email": (data.get("payer") or {}).get("email"),
+                    "updated_at": iso(now_utc()),
+                }
+                payment_doc = await db.payments.find_one_and_update(
+                    {"_id": oid}, {"$set": update}, return_document=True
+                )
+                # Upgrade user plan if approved
+                if status == "approved" and payment_doc:
+                    await db.users.update_one(
+                        {"_id": ObjectId(payment_doc["user_id"])},
+                        {"$set": {"plan": "premium"}},
+                    )
+                    logger.info(f"[MP WEBHOOK] User {payment_doc['user_id']} upgraded to premium")
+        except Exception as e:
+            logger.exception(f"webhook error: {e}")
+    return {"received": True}
+
+
+@api.post("/payments/{payment_id}/sync")
+async def sync_payment_status(payment_id: str, user=Depends(get_current_user)):
+    """Permite ao frontend forçar uma checagem do status (após redirect de back_url)."""
+    p = await db.payments.find_one({"_id": ObjectId(payment_id), "user_id": user["id"]})
+    if not p:
+        raise HTTPException(status_code=404, detail="Pagamento não encontrado")
+    pref_id = p.get("preference_id")
+    if not pref_id:
+        return {"status": p.get("status", "pending")}
+    try:
+        sdk = get_mp_sdk()
+        # Search payments by external_reference
+        search = sdk.payment().search({"external_reference": payment_id})
+        results = ((search.get("response") or {}).get("results")) or []
+        if results:
+            latest = sorted(results, key=lambda r: r.get("date_created", ""), reverse=True)[0]
+            status = latest.get("status")
+            update = {
+                "status": status,
+                "mp_payment_id": str(latest.get("id")),
+                "mp_status_detail": latest.get("status_detail"),
+                "updated_at": iso(now_utc()),
+            }
+            await db.payments.update_one({"_id": p["_id"]}, {"$set": update})
+            if status == "approved":
+                await db.users.update_one({"_id": ObjectId(user["id"])}, {"$set": {"plan": "premium"}})
+            return {"status": status, "detail": latest.get("status_detail")}
+    except Exception as e:
+        logger.exception(f"sync error: {e}")
+    return {"status": p.get("status", "pending")}
+
+
+# ===================== END MERCADO PAGO =====================
+
+
 # ------------------- Startup -------------------
 app.include_router(api)
 
@@ -1183,6 +1363,7 @@ async def startup():
     await db.products.create_index("user_id")
     await db.orders.create_index([("user_id", 1), ("created_at", -1)])
     await db.coupons.create_index([("user_id", 1), ("code", 1)], unique=True)
+    await db.payments.create_index([("user_id", 1), ("created_at", -1)])
 
     # seed admin if not present
     admin_email = os.environ.get("ADMIN_EMAIL")
