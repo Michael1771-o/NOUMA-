@@ -4,7 +4,7 @@ import {
   LayoutDashboard, Users, CalendarDays, Scissors, ClipboardList, Wallet, Store, Crown, LogOut, Menu, X,
   UtensilsCrossed, ShoppingBag, Tag,
 } from "lucide-react";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 
 const barberNav = [
   { to: "/app", label: "Dashboard", icon: LayoutDashboard, end: true, testid: "nav-dashboard" },
@@ -93,13 +93,19 @@ export default function Layout() {
   const days = trialDaysLeft(user);
   const expired = user?.business_type === "lanchonete" && days === 0 && user?.plan !== "premium";
 
+  useEffect(() => {
+    const theme = user?.business_type === "lanchonete" ? "lanchonete" : "barbearia";
+    document.body.setAttribute("data-theme", theme);
+    return () => { document.body.removeAttribute("data-theme"); };
+  }, [user]);
+
   const handleLogout = async () => {
     await logout();
     nav("/login");
   };
 
   return (
-    <div className="min-h-screen bg-[#FDFCF8]">
+    <div className="min-h-screen bg-[#FDFCF8]" data-theme={user?.business_type === "lanchonete" ? "lanchonete" : "barbearia"} data-testid="app-layout">
       {/* Mobile header */}
       <header className="lg:hidden sticky top-0 z-30 flex items-center justify-between border-b border-stone-200 bg-white px-4 py-3">
         <div className="flex items-center gap-2">

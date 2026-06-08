@@ -80,3 +80,111 @@ h1, h2, h3, h4, h5, h6 {
 ::-webkit-scrollbar-thumb:hover {
     background: #B8B2A3;
 }
+
+/* =================== THEME: BARBEARIA =================== */
+/* Tema branco · texto azul céu · ícones vermelhos · inputs azuis com texto branco */
+[data-theme="barbearia"] {
+    background: #ffffff;
+    color: #0284c7;
+}
+[data-theme="barbearia"] main { background: #ffffff !important; }
+[data-theme="barbearia"] aside { background: #ffffff !important; border-color: #e0f2fe !important; }
+[data-theme="barbearia"] h1, [data-theme="barbearia"] h2, [data-theme="barbearia"] h3 { color: #0284c7 !important; }
+[data-theme="barbearia"] .text-stone-900 { color: #0284c7 !important; }
+[data-theme="barbearia"] .text-stone-800 { color: #0369a1 !important; }
+[data-theme="barbearia"] .text-stone-700 { color: #0369a1 !important; }
+[data-theme="barbearia"] .text-stone-600 { color: #0ea5e9 !important; }
+[data-theme="barbearia"] .text-stone-500 { color: #38bdf8 !important; }
+[data-theme="barbearia"] .text-stone-400 { color: #7dd3fc !important; }
+[data-theme="barbearia"] .text-\[\#C96D52\] { color: #ef4444 !important; }
+
+[data-theme="barbearia"] .bg-\[\#FDFCF8\] { background: #ffffff !important; }
+[data-theme="barbearia"] .bg-\[\#F5F3EC\] { background: #fee2e2 !important; color: #ef4444 !important; }
+[data-theme="barbearia"] .bg-white { background: #ffffff !important; }
+[data-theme="barbearia"] .border-stone-200 { border-color: #e0f2fe !important; }
+[data-theme="barbearia"] .border-stone-100 { border-color: #f0f9ff !important; }
+[data-theme="barbearia"] .hover\:bg-\[\#F5F3EC\]:hover { background: #fee2e2 !important; }
+[data-theme="barbearia"] .hover\:bg-stone-100:hover { background: #f0f9ff !important; }
+[data-theme="barbearia"] .hover\:bg-stone-50:hover { background: #f0f9ff !important; }
+
+/* Primary action: blue (login is barbearia identity) */
+[data-theme="barbearia"] .bg-\[\#C96D52\] { background: #0ea5e9 !important; color: #ffffff !important; }
+[data-theme="barbearia"] .hover\:bg-\[\#B35A41\]:hover { background: #0284c7 !important; }
+
+/* Icon badges in stat cards: white bg with red icon */
+[data-theme="barbearia"] .bg-\[\#F5F3EC\].text-\[\#C96D52\],
+[data-theme="barbearia"] [class*="bg-[#F5F3EC]"][class*="text-[#C96D52]"] {
+    background: #ffffff !important;
+    color: #ef4444 !important;
+    border: 1px solid #fee2e2 !important;
+}
+
+/* Inputs: blue background with white text */
+[data-theme="barbearia"] input:not([type="checkbox"]):not([type="radio"]),
+[data-theme="barbearia"] textarea,
+[data-theme="barbearia"] [role="combobox"] {
+    background-color: #0ea5e9 !important;
+    color: #ffffff !important;
+    border-color: #0284c7 !important;
+}
+[data-theme="barbearia"] input::placeholder,
+[data-theme="barbearia"] textarea::placeholder {
+    color: rgba(255, 255, 255, 0.7) !important;
+}
+
+/* Active nav stays bright */
+[data-theme="barbearia"] aside nav a[class*="bg-[#C96D52]"] { background: #0ea5e9 !important; color: #ffffff !important; }
+
+/* =================== THEME: LANCHONETE =================== */
+/* Tema preto · texto amarelo/laranja · ícones brancos com ícone vermelho */
+[data-theme="lanchonete"] {
+    background: #0a0a0a;
+    color: #fbbf24;
+}
+[data-theme="lanchonete"] main { background: #0a0a0a !important; }
+[data-theme="lanchonete"] aside { background: #111111 !important; border-color: #1f1f1f !important; }
+[data-theme="lanchonete"] h1, [data-theme="lanchonete"] h2, [data-theme="lanchonete"] h3 { color: #fbbf24 !important; }
+[data-theme="lanchonete"] .text-stone-900 { color: #fbbf24 !important; }
+[data-theme="lanchonete"] .text-stone-800 { color: #fbbf24 !important; }
+[data-theme="lanchonete"] .text-stone-700 { color: #fb923c !important; }
+[data-theme="lanchonete"] .text-stone-600 { color: #fb923c !important; }
+[data-theme="lanchonete"] .text-stone-500 { color: #f59e0b !important; }
+[data-theme="lanchonete"] .text-stone-400 { color: #d97706 !important; }
+[data-theme="lanchonete"] .text-\[\#C96D52\] { color: #fbbf24 !important; }
+
+[data-theme="lanchonete"] .bg-\[\#FDFCF8\] { background: #0a0a0a !important; }
+[data-theme="lanchonete"] .bg-\[\#F5F3EC\] { background: #ffffff !important; color: #ef4444 !important; }
+[data-theme="lanchonete"] .bg-white { background: #111111 !important; color: #fbbf24 !important; }
+[data-theme="lanchonete"] .border-stone-200 { border-color: #1f1f1f !important; }
+[data-theme="lanchonete"] .border-stone-100 { border-color: #1a1a1a !important; }
+[data-theme="lanchonete"] .hover\:bg-\[\#F5F3EC\]:hover { background: #1f1f1f !important; }
+[data-theme="lanchonete"] .hover\:bg-stone-100:hover { background: #1f1f1f !important; }
+[data-theme="lanchonete"] .hover\:bg-stone-50:hover { background: #1f1f1f !important; }
+
+/* Primary action: red */
+[data-theme="lanchonete"] .bg-\[\#C96D52\] { background: #ef4444 !important; color: #ffffff !important; }
+[data-theme="lanchonete"] .hover\:bg-\[\#B35A41\]:hover { background: #dc2626 !important; }
+
+/* Stat icon badges: white bg with red icon */
+[data-theme="lanchonete"] .bg-\[\#F5F3EC\].text-\[\#C96D52\],
+[data-theme="lanchonete"] [class*="bg-[#F5F3EC]"][class*="text-[#C96D52]"] {
+    background: #ffffff !important;
+    color: #ef4444 !important;
+}
+
+/* Inputs in dark theme */
+[data-theme="lanchonete"] input:not([type="checkbox"]):not([type="radio"]),
+[data-theme="lanchonete"] textarea,
+[data-theme="lanchonete"] [role="combobox"] {
+    background-color: #1f1f1f !important;
+    color: #fbbf24 !important;
+    border-color: #2a2a2a !important;
+}
+[data-theme="lanchonete"] input::placeholder,
+[data-theme="lanchonete"] textarea::placeholder {
+    color: rgba(251, 191, 36, 0.5) !important;
+}
+[data-theme="lanchonete"] label { color: #fb923c !important; }
+
+[data-theme="lanchonete"] aside nav a[class*="bg-[#C96D52]"] { background: #ef4444 !important; color: #ffffff !important; }
+[data-theme="lanchonete"] aside .text-stone-700 { color: #fbbf24 !important; }
