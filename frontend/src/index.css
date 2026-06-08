@@ -165,11 +165,11 @@ h1, h2, h3, h4, h5, h6 {
 [data-theme="lanchonete"] .bg-\[\#C96D52\] { background: #ef4444 !important; color: #ffffff !important; }
 [data-theme="lanchonete"] .hover\:bg-\[\#B35A41\]:hover { background: #dc2626 !important; }
 
-/* Stat icon badges: white bg with red icon */
+/* Stat icon badges: yellow bg with white icon */
 [data-theme="lanchonete"] .bg-\[\#F5F3EC\].text-\[\#C96D52\],
 [data-theme="lanchonete"] [class*="bg-[#F5F3EC]"][class*="text-[#C96D52]"] {
-    background: #ffffff !important;
-    color: #ef4444 !important;
+    background: #fbbf24 !important;
+    color: #ffffff !important;
 }
 
 /* Inputs in dark theme */
