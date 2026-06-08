@@ -139,18 +139,18 @@ h1, h2, h3, h4, h5, h6 {
 /* Tema preto · texto amarelo/laranja · ícones brancos com ícone vermelho */
 [data-theme="lanchonete"] {
     background: #0a0a0a;
-    color: #fbbf24;
+    color: #facc15;
 }
 [data-theme="lanchonete"] main { background: #0a0a0a !important; }
 [data-theme="lanchonete"] aside { background: #111111 !important; border-color: #1f1f1f !important; }
-[data-theme="lanchonete"] h1, [data-theme="lanchonete"] h2, [data-theme="lanchonete"] h3 { color: #fbbf24 !important; }
-[data-theme="lanchonete"] .text-stone-900 { color: #fbbf24 !important; }
-[data-theme="lanchonete"] .text-stone-800 { color: #fbbf24 !important; }
+[data-theme="lanchonete"] h1, [data-theme="lanchonete"] h2, [data-theme="lanchonete"] h3 { color: #facc15 !important; }
+[data-theme="lanchonete"] .text-stone-900 { color: #facc15 !important; }
+[data-theme="lanchonete"] .text-stone-800 { color: #facc15 !important; }
 [data-theme="lanchonete"] .text-stone-700 { color: #fb923c !important; }
 [data-theme="lanchonete"] .text-stone-600 { color: #fb923c !important; }
 [data-theme="lanchonete"] .text-stone-500 { color: #f59e0b !important; }
 [data-theme="lanchonete"] .text-stone-400 { color: #d97706 !important; }
-[data-theme="lanchonete"] .text-\[\#C96D52\] { color: #fbbf24 !important; }
+[data-theme="lanchonete"] .text-\[\#C96D52\] { color: #facc15 !important; }
 
 [data-theme="lanchonete"] .bg-\[\#FDFCF8\] { background: #0a0a0a !important; }
 [data-theme="lanchonete"] .bg-\[\#F5F3EC\] { background: #ffffff !important; color: #ef4444 !important; }
@@ -165,11 +165,15 @@ h1, h2, h3, h4, h5, h6 {
 [data-theme="lanchonete"] .bg-\[\#C96D52\] { background: #ef4444 !important; color: #ffffff !important; }
 [data-theme="lanchonete"] .hover\:bg-\[\#B35A41\]:hover { background: #dc2626 !important; }
 
-/* Stat icon badges: yellow bg with white icon */
+/* Stat icon badges: yellow bg (same tone as values) with white icon */
 [data-theme="lanchonete"] .bg-\[\#F5F3EC\].text-\[\#C96D52\],
 [data-theme="lanchonete"] [class*="bg-[#F5F3EC]"][class*="text-[#C96D52]"] {
-    background: #fbbf24 !important;
+    background: #ffb800 !important;
     color: #ffffff !important;
+}
+[data-theme="lanchonete"] input::placeholder,
+[data-theme="lanchonete"] textarea::placeholder {
+    color: rgba(250, 204, 21, 0.5) !important;
 }
 
 /* Inputs in dark theme */
@@ -177,14 +181,10 @@ h1, h2, h3, h4, h5, h6 {
 [data-theme="lanchonete"] textarea,
 [data-theme="lanchonete"] [role="combobox"] {
     background-color: #1f1f1f !important;
-    color: #fbbf24 !important;
+    color: #facc15 !important;
     border-color: #2a2a2a !important;
-}
-[data-theme="lanchonete"] input::placeholder,
-[data-theme="lanchonete"] textarea::placeholder {
-    color: rgba(251, 191, 36, 0.5) !important;
 }
 [data-theme="lanchonete"] label { color: #fb923c !important; }
 
 [data-theme="lanchonete"] aside nav a[class*="bg-[#C96D52]"] { background: #ef4444 !important; color: #ffffff !important; }
-[data-theme="lanchonete"] aside .text-stone-700 { color: #fbbf24 !important; }
+[data-theme="lanchonete"] aside .text-stone-700 { color: #facc15 !important; }
