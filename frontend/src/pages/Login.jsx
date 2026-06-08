@@ -20,7 +20,7 @@ export default function Login() {
     setLoading(false);
     if (r.ok) {
       toast.success("Bem-vindo de volta!");
-      nav("/");
+      nav("/app");
     } else {
       toast.error(r.error);
     }

@@ -1,20 +1,41 @@
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useAuth } from "@/context/AuthContext";
-import { LayoutDashboard, Users, CalendarDays, Scissors, ClipboardList, Wallet, Store, Crown, LogOut, Menu, X } from "lucide-react";
+import {
+  LayoutDashboard, Users, CalendarDays, Scissors, ClipboardList, Wallet, Store, Crown, LogOut, Menu, X,
+  UtensilsCrossed, ShoppingBag, Tag,
+} from "lucide-react";
 import { useState } from "react";
 
-const navItems = [
-  { to: "/", label: "Dashboard", icon: LayoutDashboard, end: true, testid: "nav-dashboard" },
-  { to: "/agenda", label: "Agenda", icon: CalendarDays, testid: "nav-agenda" },
-  { to: "/clientes", label: "Clientes", icon: Users, testid: "nav-clientes" },
-  { to: "/servicos", label: "Serviços", icon: Scissors, testid: "nav-servicos" },
-  { to: "/historico", label: "Histórico", icon: ClipboardList, testid: "nav-historico" },
-  { to: "/financeiro", label: "Financeiro", icon: Wallet, testid: "nav-financeiro" },
-  { to: "/negocio", label: "Meu Negócio", icon: Store, testid: "nav-negocio" },
-  { to: "/plano", label: "Plano", icon: Crown, testid: "nav-plano" },
+const barberNav = [
+  { to: "/app", label: "Dashboard", icon: LayoutDashboard, end: true, testid: "nav-dashboard" },
+  { to: "/app/agenda", label: "Agenda", icon: CalendarDays, testid: "nav-agenda" },
+  { to: "/app/clientes", label: "Clientes", icon: Users, testid: "nav-clientes" },
+  { to: "/app/servicos", label: "Serviços", icon: Scissors, testid: "nav-servicos" },
+  { to: "/app/historico", label: "Histórico", icon: ClipboardList, testid: "nav-historico" },
+  { to: "/app/financeiro", label: "Financeiro", icon: Wallet, testid: "nav-financeiro" },
+  { to: "/app/negocio", label: "Meu Negócio", icon: Store, testid: "nav-negocio" },
+  { to: "/app/plano", label: "Plano", icon: Crown, testid: "nav-plano" },
 ];
 
-function SidebarContent({ user, onNav, onLogout }) {
+const foodNav = [
+  { to: "/app", label: "Dashboard", icon: LayoutDashboard, end: true, testid: "nav-dashboard" },
+  { to: "/app/pedidos", label: "Pedidos", icon: ShoppingBag, testid: "nav-pedidos" },
+  { to: "/app/cardapio", label: "Cardápio", icon: UtensilsCrossed, testid: "nav-cardapio" },
+  { to: "/app/cupons", label: "Cupons", icon: Tag, testid: "nav-cupons" },
+  { to: "/app/negocio", label: "Minha Loja", icon: Store, testid: "nav-negocio" },
+  { to: "/app/plano", label: "Plano", icon: Crown, testid: "nav-plano" },
+];
+
+function trialDaysLeft(user) {
+  if (!user?.free_trial_ends_at || user.plan === "premium") return null;
+  const ms = new Date(user.free_trial_ends_at).getTime() - Date.now();
+  if (ms <= 0) return 0;
+  return Math.ceil(ms / (1000 * 60 * 60 * 24));
+}
+
+function SidebarContent({ user, navItems, onNav, onLogout }) {
+  const planLabel = user?.plan === "premium" ? "Plano Premium" : "Plano Gratuito";
+  const days = trialDaysLeft(user);
   return (
     <div className="flex h-full flex-col">
       <div className="px-6 pt-8 pb-6">
@@ -22,7 +43,7 @@ function SidebarContent({ user, onNav, onLogout }) {
           <div className="flex h-10 w-10 items-center justify-center rounded-md bg-[#C96D52] text-white font-heading text-lg font-semibold">A</div>
           <div>
             <div className="font-heading text-xl font-semibold text-stone-900">AgendaPro</div>
-            <div className="text-xs text-stone-500 capitalize">{user?.plan === "premium" ? "Plano Premium" : "Plano Gratuito"}</div>
+            <div className="text-xs text-stone-500">{planLabel}{days !== null && ` · ${days}d restantes`}</div>
           </div>
         </div>
       </div>
@@ -68,9 +89,13 @@ export default function Layout() {
   const nav = useNavigate();
   const [open, setOpen] = useState(false);
 
+  const navItems = user?.business_type === "lanchonete" ? foodNav : barberNav;
+  const days = trialDaysLeft(user);
+  const expired = user?.business_type === "lanchonete" && days === 0 && user?.plan !== "premium";
+
   const handleLogout = async () => {
     await logout();
-    nav("/login");
+    nav("/escolher");
   };
 
   return (
@@ -95,17 +120,28 @@ export default function Layout() {
         <div className="lg:hidden fixed inset-0 z-40">
           <div className="absolute inset-0 bg-black/30" onClick={() => setOpen(false)} />
           <aside className="absolute left-0 top-0 h-full w-72 bg-white border-r border-stone-200">
-            <SidebarContent user={user} onNav={() => setOpen(false)} onLogout={handleLogout} />
+            <SidebarContent user={user} navItems={navItems} onNav={() => setOpen(false)} onLogout={handleLogout} />
           </aside>
         </div>
       )}
 
       {/* Desktop sidebar */}
       <aside className="hidden lg:flex fixed inset-y-0 left-0 w-64 border-r border-stone-200 bg-white flex-col">
-        <SidebarContent user={user} onNav={() => {}} onLogout={handleLogout} />
+        <SidebarContent user={user} navItems={navItems} onNav={() => {}} onLogout={handleLogout} />
       </aside>
 
       <main className="lg:pl-64">
+        {expired && (
+          <div className="bg-amber-50 border-b border-amber-200 px-6 py-3 text-sm text-amber-900" data-testid="trial-expired-banner">
+            <strong>Período gratuito expirado.</strong> Faça upgrade para o Premium e continue recebendo pedidos.{" "}
+            <a href="/app/plano" className="underline font-medium">Ver planos →</a>
+          </div>
+        )}
+        {!expired && days !== null && days <= 3 && (
+          <div className="bg-amber-50 border-b border-amber-200 px-6 py-3 text-sm text-amber-900" data-testid="trial-warning-banner">
+            Seu período gratuito termina em <strong>{days} dia(s)</strong>. <a href="/app/plano" className="underline font-medium">Fazer upgrade →</a>
+          </div>
+        )}
         <div className="px-4 py-6 sm:px-6 lg:px-10 lg:py-10 max-w-7xl mx-auto">
           <Outlet />
         </div>

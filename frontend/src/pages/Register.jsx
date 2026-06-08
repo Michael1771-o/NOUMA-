@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "@/context/AuthContext";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -9,6 +9,10 @@ import { toast } from "sonner";
 export default function Register() {
   const { register } = useAuth();
   const nav = useNavigate();
+  const [params] = useSearchParams();
+  const typeParam = params.get("type") || sessionStorage.getItem("agendapro_segment") || "barbearia";
+  const businessType = ["barbearia", "lanchonete"].includes(typeParam) ? typeParam : "barbearia";
+
   const [form, setForm] = useState({ name: "", email: "", phone: "", password: "" });
   const [loading, setLoading] = useState(false);
 
@@ -17,15 +21,17 @@ export default function Register() {
   const submit = async (e) => {
     e.preventDefault();
     setLoading(true);
-    const r = await register(form);
+    const r = await register({ ...form, business_type: businessType });
     setLoading(false);
     if (r.ok) {
       toast.success("Conta criada com sucesso!");
-      nav("/");
+      nav("/app");
     } else {
       toast.error(r.error);
     }
   };
+
+  const isBarber = businessType === "barbearia";
 
   return (
     <div className="min-h-screen bg-[#FDFCF8] flex items-center justify-center p-6">
@@ -34,12 +40,21 @@ export default function Register() {
           <div className="flex h-11 w-11 items-center justify-center rounded-md bg-[#C96D52] text-white font-heading text-xl font-semibold">A</div>
           <span className="font-heading text-2xl font-semibold">AgendaPro</span>
         </div>
+
+        <div className="mb-4 inline-flex items-center gap-2 rounded-full bg-[#F5F3EC] px-3 py-1 text-xs font-medium text-stone-700">
+          <span>{isBarber ? "✂️" : "🍔"}</span>
+          <span>Cadastro {isBarber ? "Barbearia / Salão" : "Lanchonete / Pizzaria"}</span>
+          <Link to="/escolher" className="text-[#C96D52] hover:underline" data-testid="change-segment-link">trocar</Link>
+        </div>
+
         <h1 className="font-heading text-3xl font-medium tracking-tight text-stone-900">Criar conta</h1>
-        <p className="mt-2 text-stone-600">Comece grátis. Sem cartão de crédito.</p>
+        <p className="mt-2 text-stone-600">
+          {isBarber ? "Comece grátis. Sem cartão de crédito." : "7 dias grátis. Sem cartão de crédito."}
+        </p>
 
         <form onSubmit={submit} className="mt-6 space-y-4">
           <div>
-            <Label htmlFor="name">Nome completo</Label>
+            <Label htmlFor="name">{isBarber ? "Nome completo" : "Nome do estabelecimento"}</Label>
             <Input id="name" name="name" value={form.name} onChange={onChange} required className="mt-1.5" data-testid="register-name-input" />
           </div>
           <div>

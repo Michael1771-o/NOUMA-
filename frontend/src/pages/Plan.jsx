@@ -29,8 +29,14 @@ export default function Plan() {
       key: "free",
       name: "Gratuito",
       price: "R$ 0",
-      features: [
-        "Até 50 clientes cadastrados",
+      features: user?.business_type === "lanchonete" ? [
+        "7 dias de trial",
+        "Cardápio digital",
+        "Pedidos online",
+        "Painel completo",
+        "Após o período, exige upgrade",
+      ] : [
+        "Até 15 clientes cadastrados",
         "Agenda completa",
         "Serviços e histórico",
         "Relatório financeiro",
@@ -40,14 +46,15 @@ export default function Plan() {
     {
       key: "premium",
       name: "Premium",
-      price: "R$ 49,90",
+      price: "R$ 29,90",
       period: "/mês",
       features: [
-        "Clientes ilimitados",
-        "Todos os recursos do Gratuito",
+        "Uso ilimitado",
+        "Link exclusivo personalizado",
+        "Painel completo",
+        "Relatórios avançados",
+        "Estatísticas detalhadas",
         "Suporte prioritário",
-        "Backup automático",
-        "Sem limites",
       ],
       highlight: true,
     },

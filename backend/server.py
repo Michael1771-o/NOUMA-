@@ -27,7 +27,9 @@ app = FastAPI(title="AgendaPro API")
 api = APIRouter(prefix="/api")
 
 JWT_ALGORITHM = "HS256"
-FREE_PLAN_CLIENT_LIMIT = 50
+FREE_PLAN_CLIENT_LIMIT = 15  # barbearia
+FREE_TRIAL_DAYS_LANCHONETE = 7
+BUSINESS_TYPES = ("barbearia", "lanchonete")
 
 
 def now_utc() -> datetime:
@@ -105,6 +107,7 @@ class RegisterIn(BaseModel):
     email: EmailStr
     phone: str
     password: str
+    business_type: Literal["barbearia", "lanchonete"] = "barbearia"
 
 
 class LoginIn(BaseModel):
@@ -157,6 +160,11 @@ class BusinessProfileIn(BaseModel):
     opening_hours: str = ""
     slug: str = ""
     welcome_message: str = ""
+    whatsapp: str = ""
+    instagram: str = ""
+    facebook: str = ""
+    delivery_fee: float = 0.0
+    prep_time_minutes: int = 30
 
 
 def slugify(text: str) -> str:
@@ -188,14 +196,18 @@ async def register(payload: RegisterIn, response: Response):
     existing = await db.users.find_one({"email": email})
     if existing:
         raise HTTPException(status_code=400, detail="E-mail já cadastrado")
+    btype = payload.business_type if payload.business_type in BUSINESS_TYPES else "barbearia"
     doc = {
         "name": payload.name,
         "email": email,
         "phone": payload.phone,
         "password_hash": hash_password(payload.password),
         "plan": "free",
+        "business_type": btype,
         "created_at": iso(now_utc()),
     }
+    if btype == "lanchonete":
+        doc["free_trial_ends_at"] = iso(now_utc() + timedelta(days=FREE_TRIAL_DAYS_LANCHONETE))
     res = await db.users.insert_one(doc)
     uid = str(res.inserted_id)
     # create empty business profile
@@ -209,10 +221,20 @@ async def register(payload: RegisterIn, response: Response):
         "opening_hours": "",
         "slug": base_slug,
         "welcome_message": "",
+        "business_type": btype,
+        "whatsapp": "",
+        "instagram": "",
+        "facebook": "",
+        "delivery_fee": 0.0,
+        "prep_time_minutes": 30,
     })
     token = create_access_token(uid, email)
     set_auth_cookie(response, token)
-    return {"id": uid, "name": payload.name, "email": email, "phone": payload.phone, "plan": "free", "token": token}
+    return {
+        "id": uid, "name": payload.name, "email": email, "phone": payload.phone,
+        "plan": "free", "business_type": btype,
+        "free_trial_ends_at": doc.get("free_trial_ends_at"), "token": token,
+    }
 
 
 @api.post("/auth/login")
@@ -230,6 +252,8 @@ async def login(payload: LoginIn, response: Response):
         "email": user["email"],
         "phone": user.get("phone", ""),
         "plan": user.get("plan", "free"),
+        "business_type": user.get("business_type", "barbearia"),
+        "free_trial_ends_at": user.get("free_trial_ends_at"),
         "token": token,
     }
 
@@ -248,6 +272,8 @@ async def me(user=Depends(get_current_user)):
         "email": user["email"],
         "phone": user.get("phone", ""),
         "plan": user.get("plan", "free"),
+        "business_type": user.get("business_type", "barbearia"),
+        "free_trial_ends_at": user.get("free_trial_ends_at"),
     }
 
 
@@ -603,6 +629,8 @@ async def update_business(payload: BusinessProfileIn, user=Depends(get_current_u
     raw_slug = (data.get("slug") or "").strip()
     base = slugify(raw_slug or data.get("business_name", "") or user["name"])
     data["slug"] = await _ensure_unique_slug(base, user["id"])
+    # always re-assert business_type so it can never be lost
+    data["business_type"] = user.get("business_type", "barbearia")
     await db.business_profiles.update_one(
         {"user_id": user["id"]},
         {"$set": data},
@@ -765,6 +793,369 @@ async def public_book(slug: str, payload: PublicBookIn):
     }
 
 
+# ===================== LANCHONETE MODULE =====================
+
+class CategoryIn(BaseModel):
+    name: str
+    sort_order: int = 0
+    active: bool = True
+
+
+class ProductIn(BaseModel):
+    name: str
+    description: str = ""
+    price: float = 0.0
+    category_id: Optional[str] = None
+    photo_url: str = ""
+    is_combo: bool = False
+    featured: bool = False
+    active: bool = True
+
+
+class OrderItemIn(BaseModel):
+    product_id: str
+    quantity: int = 1
+    notes: str = ""
+
+
+class PublicOrderIn(BaseModel):
+    customer_name: str
+    customer_phone: str
+    delivery_type: Literal["entrega", "retirada"] = "entrega"
+    address: str = ""
+    notes: str = ""
+    payment_method: str = ""
+    items: List[OrderItemIn]
+    coupon_code: str = ""
+
+
+class OrderStatusIn(BaseModel):
+    status: Literal["recebido", "preparo", "saiu_entrega", "entregue", "cancelado"]
+
+
+class CouponIn(BaseModel):
+    code: str
+    description: str = ""
+    discount_type: Literal["percent", "fixed"] = "percent"
+    discount_value: float = 0.0
+    min_order: float = 0.0
+    active: bool = True
+
+
+def trial_active(user: dict) -> bool:
+    """Returns True if free trial still active OR user has paid plan."""
+    if user.get("plan") == "premium":
+        return True
+    ends = user.get("free_trial_ends_at")
+    if not ends:
+        return True  # barbearia path or no trial set
+    try:
+        end_dt = datetime.fromisoformat(ends)
+        if end_dt.tzinfo is None:
+            end_dt = end_dt.replace(tzinfo=timezone.utc)
+        return end_dt > now_utc()
+    except Exception:
+        return True
+
+
+async def require_lanchonete(user=Depends(get_current_user)):
+    if user.get("business_type") != "lanchonete":
+        raise HTTPException(status_code=403, detail="Acesso restrito ao módulo lanchonete")
+    if not trial_active(user):
+        raise HTTPException(status_code=402, detail="Período gratuito expirado. Faça upgrade para Premium.")
+    return user
+
+
+@api.get("/menu/categories")
+async def list_categories(user=Depends(require_lanchonete)):
+    items = await db.product_categories.find({"user_id": user["id"]}).sort("sort_order", 1).to_list(500)
+    return [doc_to_dict(c) for c in items]
+
+
+@api.post("/menu/categories")
+async def create_category(payload: CategoryIn, user=Depends(require_lanchonete)):
+    doc = payload.model_dump()
+    doc["user_id"] = user["id"]
+    doc["created_at"] = iso(now_utc())
+    res = await db.product_categories.insert_one(doc)
+    doc["id"] = str(res.inserted_id)
+    doc.pop("_id", None)
+    return doc
+
+
+@api.put("/menu/categories/{cid}")
+async def update_category(cid: str, payload: CategoryIn, user=Depends(require_lanchonete)):
+    r = await db.product_categories.update_one({"_id": ObjectId(cid), "user_id": user["id"]}, {"$set": payload.model_dump()})
+    if r.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Categoria não encontrada")
+    return {"ok": True}
+
+
+@api.delete("/menu/categories/{cid}")
+async def delete_category(cid: str, user=Depends(require_lanchonete)):
+    await db.product_categories.delete_one({"_id": ObjectId(cid), "user_id": user["id"]})
+    return {"ok": True}
+
+
+@api.get("/menu/products")
+async def list_products(user=Depends(require_lanchonete)):
+    items = await db.products.find({"user_id": user["id"]}).sort("name", 1).to_list(2000)
+    return [doc_to_dict(p) for p in items]
+
+
+@api.post("/menu/products")
+async def create_product(payload: ProductIn, user=Depends(require_lanchonete)):
+    doc = payload.model_dump()
+    doc["user_id"] = user["id"]
+    doc["created_at"] = iso(now_utc())
+    res = await db.products.insert_one(doc)
+    doc["id"] = str(res.inserted_id)
+    doc.pop("_id", None)
+    return doc
+
+
+@api.put("/menu/products/{pid}")
+async def update_product(pid: str, payload: ProductIn, user=Depends(require_lanchonete)):
+    r = await db.products.update_one({"_id": ObjectId(pid), "user_id": user["id"]}, {"$set": payload.model_dump()})
+    if r.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Produto não encontrado")
+    return {"ok": True}
+
+
+@api.delete("/menu/products/{pid}")
+async def delete_product(pid: str, user=Depends(require_lanchonete)):
+    await db.products.delete_one({"_id": ObjectId(pid), "user_id": user["id"]})
+    return {"ok": True}
+
+
+# --- Orders ---
+async def _enrich_order(o: dict):
+    o = doc_to_dict(o)
+    return o
+
+
+@api.get("/orders")
+async def list_orders(user=Depends(require_lanchonete), status: Optional[str] = None):
+    q = {"user_id": user["id"]}
+    if status:
+        q["status"] = status
+    items = await db.orders.find(q).sort("created_at", -1).to_list(500)
+    return [await _enrich_order(o) for o in items]
+
+
+@api.get("/orders/{oid}")
+async def get_order(oid: str, user=Depends(require_lanchonete)):
+    o = await db.orders.find_one({"_id": ObjectId(oid), "user_id": user["id"]})
+    if not o:
+        raise HTTPException(status_code=404, detail="Pedido não encontrado")
+    return await _enrich_order(o)
+
+
+@api.patch("/orders/{oid}/status")
+async def update_order_status(oid: str, payload: OrderStatusIn, user=Depends(require_lanchonete)):
+    await db.orders.update_one(
+        {"_id": ObjectId(oid), "user_id": user["id"]},
+        {"$set": {"status": payload.status, "updated_at": iso(now_utc())}},
+    )
+    return {"ok": True, "status": payload.status}
+
+
+# --- Coupons ---
+@api.get("/coupons")
+async def list_coupons(user=Depends(require_lanchonete)):
+    items = await db.coupons.find({"user_id": user["id"]}).sort("code", 1).to_list(500)
+    return [doc_to_dict(c) for c in items]
+
+
+@api.post("/coupons")
+async def create_coupon(payload: CouponIn, user=Depends(require_lanchonete)):
+    doc = payload.model_dump()
+    doc["code"] = doc["code"].upper().strip()
+    doc["user_id"] = user["id"]
+    doc["created_at"] = iso(now_utc())
+    res = await db.coupons.insert_one(doc)
+    doc["id"] = str(res.inserted_id)
+    doc.pop("_id", None)
+    return doc
+
+
+@api.put("/coupons/{cid}")
+async def update_coupon(cid: str, payload: CouponIn, user=Depends(require_lanchonete)):
+    data = payload.model_dump()
+    data["code"] = data["code"].upper().strip()
+    r = await db.coupons.update_one({"_id": ObjectId(cid), "user_id": user["id"]}, {"$set": data})
+    if r.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Cupom não encontrado")
+    return {"ok": True}
+
+
+@api.delete("/coupons/{cid}")
+async def delete_coupon(cid: str, user=Depends(require_lanchonete)):
+    await db.coupons.delete_one({"_id": ObjectId(cid), "user_id": user["id"]})
+    return {"ok": True}
+
+
+# --- Store Dashboard ---
+@api.get("/store/dashboard")
+async def store_dashboard(user=Depends(require_lanchonete)):
+    today = now_utc().date()
+    start = datetime(today.year, today.month, today.day, tzinfo=timezone.utc).isoformat()
+    today_orders = await db.orders.find({"user_id": user["id"], "created_at": {"$gte": start}}).to_list(1000)
+    total_today = sum(o.get("total", 0) for o in today_orders if o.get("status") != "cancelado")
+    # top products (overall)
+    pipeline = [
+        {"$match": {"user_id": user["id"], "status": {"$ne": "cancelado"}}},
+        {"$unwind": "$items"},
+        {"$group": {"_id": "$items.product_id", "name": {"$first": "$items.product_name"}, "qty": {"$sum": "$items.quantity"}, "revenue": {"$sum": {"$multiply": ["$items.price", "$items.quantity"]}}}},
+        {"$sort": {"qty": -1}},
+        {"$limit": 5},
+    ]
+    top = [{"product_id": x["_id"], "name": x.get("name", "—"), "qty": x["qty"], "revenue": x["revenue"]} async for x in db.orders.aggregate(pipeline)]
+    pending = await db.orders.count_documents({"user_id": user["id"], "status": {"$in": ["recebido", "preparo", "saiu_entrega"]}})
+    return {
+        "today_count": len(today_orders),
+        "today_revenue": total_today,
+        "pending_orders": pending,
+        "top_products": top,
+    }
+
+
+# --- Public store endpoints ---
+@api.get("/public/loja/{slug}")
+async def public_store(slug: str):
+    bp = await db.business_profiles.find_one({"slug": slug, "business_type": "lanchonete"})
+    if not bp:
+        raise HTTPException(status_code=404, detail="Loja não encontrada")
+    user_id = bp["user_id"]
+    owner = await db.users.find_one({"_id": ObjectId(user_id)})
+    if owner and not trial_active(owner):
+        raise HTTPException(status_code=402, detail="Loja temporariamente indisponível")
+    cats = await db.product_categories.find({"user_id": user_id, "active": {"$ne": False}}).sort("sort_order", 1).to_list(200)
+    prods = await db.products.find({"user_id": user_id, "active": {"$ne": False}}).sort("name", 1).to_list(2000)
+    return {
+        "business_name": bp.get("business_name", ""),
+        "logo_url": bp.get("logo_url", ""),
+        "address": bp.get("address", ""),
+        "phone": bp.get("phone", ""),
+        "whatsapp": bp.get("whatsapp", ""),
+        "instagram": bp.get("instagram", ""),
+        "facebook": bp.get("facebook", ""),
+        "opening_hours": bp.get("opening_hours", ""),
+        "welcome_message": bp.get("welcome_message", ""),
+        "delivery_fee": bp.get("delivery_fee", 0),
+        "prep_time_minutes": bp.get("prep_time_minutes", 30),
+        "slug": bp.get("slug", ""),
+        "categories": [doc_to_dict(c) for c in cats],
+        "products": [doc_to_dict(p) for p in prods],
+    }
+
+
+@api.post("/public/loja/{slug}/order")
+async def public_store_order(slug: str, payload: PublicOrderIn):
+    bp = await db.business_profiles.find_one({"slug": slug, "business_type": "lanchonete"})
+    if not bp:
+        raise HTTPException(status_code=404, detail="Loja não encontrada")
+    user_id = bp["user_id"]
+    owner = await db.users.find_one({"_id": ObjectId(user_id)})
+    if owner and not trial_active(owner):
+        raise HTTPException(status_code=402, detail="Loja temporariamente indisponível")
+    if not payload.items:
+        raise HTTPException(status_code=400, detail="Pedido sem itens")
+    # Resolve items
+    enriched_items = []
+    subtotal = 0.0
+    for it in payload.items:
+        p = await db.products.find_one({"_id": ObjectId(it.product_id), "user_id": user_id, "active": {"$ne": False}})
+        if not p:
+            raise HTTPException(status_code=400, detail="Produto indisponível")
+        line = {
+            "product_id": str(p["_id"]),
+            "product_name": p.get("name", ""),
+            "price": float(p.get("price", 0)),
+            "quantity": int(it.quantity or 1),
+            "notes": it.notes or "",
+        }
+        subtotal += line["price"] * line["quantity"]
+        enriched_items.append(line)
+
+    delivery_fee = float(bp.get("delivery_fee", 0)) if payload.delivery_type == "entrega" else 0.0
+    discount = 0.0
+    coupon_applied = None
+    if payload.coupon_code:
+        code = payload.coupon_code.upper().strip()
+        c = await db.coupons.find_one({"user_id": user_id, "code": code, "active": True})
+        if not c:
+            raise HTTPException(status_code=400, detail="Cupom inválido")
+        if subtotal < float(c.get("min_order", 0)):
+            raise HTTPException(status_code=400, detail=f"Pedido mínimo de R$ {c.get('min_order',0):.2f} para usar este cupom")
+        if c.get("discount_type") == "percent":
+            discount = subtotal * (float(c.get("discount_value", 0)) / 100.0)
+        else:
+            discount = float(c.get("discount_value", 0))
+        discount = min(discount, subtotal)
+        coupon_applied = code
+
+    total = round(subtotal - discount + delivery_fee, 2)
+
+    order_num = f"PED{int(datetime.now(timezone.utc).timestamp())}"
+    doc = {
+        "user_id": user_id,
+        "order_number": order_num,
+        "customer_name": payload.customer_name,
+        "customer_phone": "".join(ch for ch in payload.customer_phone if ch.isdigit()),
+        "delivery_type": payload.delivery_type,
+        "address": payload.address,
+        "notes": payload.notes,
+        "payment_method": payload.payment_method,
+        "items": enriched_items,
+        "subtotal": round(subtotal, 2),
+        "discount": round(discount, 2),
+        "delivery_fee": delivery_fee,
+        "total": total,
+        "coupon": coupon_applied,
+        "status": "recebido",
+        "created_at": iso(now_utc()),
+        "updated_at": iso(now_utc()),
+    }
+    res = await db.orders.insert_one(doc)
+    return {
+        "ok": True,
+        "order_id": str(res.inserted_id),
+        "order_number": order_num,
+        "total": total,
+        "subtotal": doc["subtotal"],
+        "discount": doc["discount"],
+        "delivery_fee": delivery_fee,
+        "status": "recebido",
+        "business_phone": bp.get("phone", ""),
+        "business_whatsapp": bp.get("whatsapp", ""),
+        "prep_time_minutes": bp.get("prep_time_minutes", 30),
+    }
+
+
+@api.get("/public/loja/{slug}/order/{oid}")
+async def public_order_status(slug: str, oid: str):
+    bp = await db.business_profiles.find_one({"slug": slug, "business_type": "lanchonete"})
+    if not bp:
+        raise HTTPException(status_code=404, detail="Loja não encontrada")
+    o = await db.orders.find_one({"_id": ObjectId(oid), "user_id": bp["user_id"]})
+    if not o:
+        raise HTTPException(status_code=404, detail="Pedido não encontrado")
+    o = doc_to_dict(o)
+    return {
+        "id": o["id"],
+        "order_number": o.get("order_number"),
+        "status": o.get("status"),
+        "total": o.get("total"),
+        "items": o.get("items", []),
+        "created_at": o.get("created_at"),
+        "updated_at": o.get("updated_at"),
+    }
+
+
+# ===================== END LANCHONETE =====================
+
+
 # ------------------- Startup -------------------
 app.include_router(api)
 
@@ -788,6 +1179,10 @@ async def startup():
     await db.appointments.create_index([("user_id", 1), ("start_time", 1)])
     await db.business_profiles.create_index("slug", unique=True, sparse=True)
     await db.business_profiles.create_index("user_id", unique=True)
+    await db.product_categories.create_index("user_id")
+    await db.products.create_index("user_id")
+    await db.orders.create_index([("user_id", 1), ("created_at", -1)])
+    await db.coupons.create_index([("user_id", 1), ("code", 1)], unique=True)
 
     # seed admin if not present
     admin_email = os.environ.get("ADMIN_EMAIL")

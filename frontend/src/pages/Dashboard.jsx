@@ -61,7 +61,7 @@ export default function Dashboard() {
         <Card className="p-6 bg-white border border-stone-200">
           <div className="flex items-center justify-between mb-4">
             <h2 className="font-heading text-xl font-medium text-stone-900">Próximos Horários</h2>
-            <Link to="/agenda" className="text-sm text-[#C96D52] hover:text-[#B35A41]">Ver agenda →</Link>
+            <Link to="/app/agenda" className="text-sm text-[#C96D52] hover:text-[#B35A41]">Ver agenda →</Link>
           </div>
           <div className="space-y-3" data-testid="upcoming-list">
             {data.upcoming.length === 0 && (
