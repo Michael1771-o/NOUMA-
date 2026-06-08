@@ -1,9 +1,7 @@
 import "@/App.css";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { AuthProvider, useAuth } from "@/context/AuthContext";
-import SegmentChooser from "@/pages/SegmentChooser";
 import Login from "@/pages/Login";
-import Register from "@/pages/Register";
 import ForgotPassword from "@/pages/ForgotPassword";
 import Layout from "@/components/Layout";
 import Dashboard from "@/pages/Dashboard";
@@ -56,9 +54,9 @@ function App() {
         <BrowserRouter>
           <Toaster position="top-right" richColors />
           <Routes>
-            <Route path="/escolher" element={<SegmentChooser />} />
+            <Route path="/escolher" element={<Navigate to="/login" replace />} />
             <Route path="/login" element={<PublicOnly><Login /></PublicOnly>} />
-            <Route path="/register" element={<PublicOnly><Register /></PublicOnly>} />
+            <Route path="/register" element={<Navigate to="/login" replace />} />
             <Route path="/forgot-password" element={<PublicOnly><ForgotPassword /></PublicOnly>} />
             <Route path="/p/:slug" element={<PublicBooking />} />
             <Route path="/loja/:slug" element={<PublicStore />} />
@@ -77,8 +75,8 @@ function App() {
               <Route path="cupons" element={<Coupons />} />
             </Route>
 
-            <Route path="/" element={<Navigate to="/escolher" replace />} />
-            <Route path="*" element={<Navigate to="/escolher" replace />} />
+            <Route path="/" element={<Navigate to="/login" replace />} />
+            <Route path="*" element={<Navigate to="/login" replace />} />
           </Routes>
         </BrowserRouter>
       </AuthProvider>

@@ -95,7 +95,7 @@ export default function Layout() {
 
   const handleLogout = async () => {
     await logout();
-    nav("/escolher");
+    nav("/login");
   };
 
   return (
